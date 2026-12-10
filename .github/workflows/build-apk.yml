@@ -16,10 +16,25 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Find the Gradle project folder
+      - name: Find or unpack the Gradle project
         id: find
         run: |
-          DIR=$(find . -name settings.gradle.kts -not -path "*/node_modules/*" | head -1 | xargs dirname)
+          find_dir() { find . -name settings.gradle.kts -not -path './.git/*' | head -1; }
+          if [ -z "$(find_dir)" ]; then
+            ZIP=$(ls ./*.zip 2>/dev/null | head -1)
+            if [ -z "$ZIP" ]; then
+              echo "::error::No Gradle project in this repo. Upload OmniRelay.zip (or the project files) to the repo root."
+              exit 1
+            fi
+            echo "Unpacking $ZIP"
+            unzip -o -q "$ZIP" -d unpacked
+          fi
+          F=$(find_dir)
+          if [ -z "$F" ]; then
+            echo "::error::settings.gradle.kts not found, even after unpacking."
+            exit 1
+          fi
+          DIR=$(dirname "$F")
           echo "Project folder: $DIR"
           ls -la "$DIR"
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
